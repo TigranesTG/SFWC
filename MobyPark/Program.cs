@@ -30,6 +30,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+builder.Services.AddScoped<ISessionService, SessionService>();
+
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 var app = builder.Build();
