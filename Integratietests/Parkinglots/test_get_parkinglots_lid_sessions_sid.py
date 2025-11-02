@@ -32,8 +32,8 @@ parking_lots_specific_session_schema = {
 # Checks if you can access a session as a admin without a token
 
 
-def test_sessions_unauthorized(login_as_admin):
-    url = login_as_admin['url'] + '/parking-lots/1/sessions/1'
+def test_sessions_unauthorized_no_admin(admin_session):
+    url = admin_session['url'] + '/parking-lots/1/sessions/1'
 
     response = requests.get(url)
 
@@ -42,13 +42,13 @@ def test_sessions_unauthorized(login_as_admin):
     assert content_type.startswith("application/json")
     assert content_type is not None
     assert response.status_code == 401
-    assert response.text == "Unauthorized: Invalid or missing session token"
+    assert response.text == "Unauthorized: No user found"
 
 # Checks if you can access a session as a user without a token
 
 
-def test_sessions_unauthorized(login_as_user):
-    url = login_as_user['url'] + '/parking-lots/1/sessions/1'
+def test_sessions_unauthorized_no_user(user_session):
+    url = user_session['url'] + '/parking-lots/1/sessions/1'
 
     response = requests.get(url)
 
@@ -57,17 +57,17 @@ def test_sessions_unauthorized(login_as_user):
     assert content_type.startswith("application/json")
     assert content_type is not None
     assert response.status_code == 401
-    assert response.text == "Unauthorized: Invalid or missing session token"
+    assert response.text == "Unauthorized: No user found"
 
 # Checks if a user has access to a session that isn't theirs
 
 
-def test_sessions_forbidden(login_as_user):
-    url = login_as_user['url'] + '/parking-lots/1/sessions/9999'
+def test_sessions_forbidden(user_session):
+    url = user_session['url'] + '/parking-lots/1/sessions/9999'
 
     response = requests.get(
         url,
-        headers={"Authorization": login_as_user}
+        headers={"Authorization": user_session["session_token"]}
     )
 
     content_type = response.headers.get("Content-Type")
@@ -80,12 +80,12 @@ def test_sessions_forbidden(login_as_user):
 # Checks if a user can access a specific session
 
 
-def test_get_specific_session_as_user(login_as_user):
-    url = login_as_user['url'] + '/parking-lots/1/sessions/1'
+def test_get_specific_session_as_user(user_session):
+    url = user_session['url'] + '/parking-lots/1/sessions/1'
 
     response = requests.get(
         url,
-        headers={"Authorization": login_as_user}
+        headers={"Authorization": user_session["session_token"]}
     )
 
     data = response.json()
@@ -108,18 +108,18 @@ def test_get_specific_session_as_user(login_as_user):
 # Checks if a admin can access a specific session
 
 
-def test_get_specific_session_as_admin(login_as_admin):
-    url = login_as_admin['url'] + '/parking-lots/1/sessions/1'
+def test_get_specific_session_as_admin(admin_session):
+    url = admin_session['url'] + '/parking-lots/1/sessions/1'
 
     response = requests.get(
         url,
-        headers={"Authorization": login_as_admin}
+        headers={"Authorization": admin_session["session_token"]}
     )
 
     data = response.json()
 
-    started = dateparser.isoparse(["started"])
-    stopped = dateparser.isoparse(["stopped"])
+    started = dateparser.isoparse(data["started"])
+    stopped = dateparser.isoparse(data["stopped"])
 
     content_type = response.headers.get("Content-Type")
 
@@ -136,34 +136,34 @@ def test_get_specific_session_as_admin(login_as_admin):
 # Check out of range values
 
 
-def test_negative_sid(login_as_admin):
-    url = login_as_admin['url'] + '/parking-lots/1/sessions/-1'
+def test_negative_sid(admin_session):
+    url = admin_session['url'] + '/parking-lots/1/sessions/-1'
 
     response = requests.get(
         url,
-        headers={"Authorization": login_as_admin}
+        headers={"Authorization": admin_session["session_token"]}
     )
 
     assert response.status_code == 404
 
 
-def test_out_of_range_sid(login_as_admin):
-    url = login_as_admin['url'] + '/parking-lots/1/sessions/9999999999999'
+def test_out_of_range_sid(admin_session):
+    url = admin_session['url'] + '/parking-lots/1/sessions/9999999999999'
 
     response = requests.get(
         url,
-        headers={"Authorization": login_as_admin}
+        headers={"Authorization": admin_session["session_token"]}
     )
 
     assert response.status_code == 404
 
 
-def test_zero_sid(login_as_admin):
-    url = login_as_admin['url'] + '/parking-lots/1/sessions/0'
+def test_zero_sid(admin_session):
+    url = admin_session['url'] + '/parking-lots/1/sessions/0'
 
     response = requests.get(
         url,
-        headers={"Authorization": login_as_admin}
+        headers={"Authorization": admin_session["session_token"]}
     )
 
     assert response.status_code == 404

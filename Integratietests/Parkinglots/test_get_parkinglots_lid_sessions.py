@@ -29,35 +29,25 @@ parking_lots_session_schema = {
     }
 }
 
-# Checks if you can access a session as a admin without a token
+# Checks if you can access a session without a token
 
 
-def test_sessions_unauthorized(login_as_admin):
-    url = login_as_admin['url'] + '/parking-lots/1/sessions'
-
-    response = requests.get(url)
-    assert response.status_code == 401
-    assert response.text == "Unauthorized: Invalid or missing session token"
-
-# Checks if you can access a session as a user without a token
-
-
-def test_sessions_unauthorized(login_as_user):
-    url = login_as_user['url'] + '/parking-lots/1/sessions'
+def test_sessions_unauthorized(user_session):
+    url = user_session['url'] + '/parking-lots/1/sessions'
 
     response = requests.get(url)
     assert response.status_code == 401
-    assert response.text == "Unauthorized: Invalid or missing session token"
+    assert response.text == "Unauthorized: No user found"
 
 # Checks if a admin has access to all sessions
 
 
-def test_get_sessions_as_admin(login_as_admin):
-    url = login_as_admin['url'] + '/parking-lots/1/sessions'
+def test_get_sessions_as_admin(admin_session):
+    url = admin_session['url'] + '/parking-lots/1/sessions'
 
     response = requests.get(
         url,
-        headers={"Authorization": login_as_admin}
+        headers={"Authorization": admin_session["session_token"]}
     )
 
     content_type = response.headers.get("Content-Type")
@@ -81,31 +71,47 @@ def test_get_sessions_as_admin(login_as_admin):
 
 # Checks if a user can get all of their sessions
 
+# THERE CURRENTLY DOES NOT EXIST ANY AUTHORIZED USER, UPDATE TEST ACCORDINGLY
+# --------------------------------------------------------------------------------------
 
-def test_get_own_sessions_as_user(login_as_user):
-    url = login_as_user['url'] + '/parking-lots/1/sessions'
+# def test_get_own_sessions_as_authorized_user(user_session):
+#     url = user_session['url'] + '/parking-lots/1/sessions'
+
+#     response = requests.get(
+#         url,
+#         headers={"Authorization": user_session["session_token"]}
+#     )
+
+#     content_type = response.headers.get("Content-Type")
+
+#     assert response.status_code == 200
+#     assert content_type is not None
+#     assert content_type.startswith("application/json")
+
+#     data = response.json()
+
+#     for session in data.values():
+#         started = dateparser.isoparse(session["started"])
+#         stopped = dateparser.isoparse(session["stopped"])
+#         assert stopped >= started
+#         assert session["cost"] >= 0
+#         assert session['user'] == "User"
+
+#     try:
+#         validate(instance=data, schema=parking_lots_session_schema)
+#     except ValidationError as err:
+#         pytest.fail(f"Json response validation failed: {err.message}")
+
+# --------------------------------------------------------------------------------------
+
+
+def test_get_own_sessions_as_unauthorized_user(user_session):
+    url = user_session['url'] + '/parking-lots/1/sessions'
 
     response = requests.get(
         url,
-        headers={"Authorization": login_as_user}
+        headers={"Authorization": user_session["session_token"]}
     )
 
-    content_type = response.headers.get("Content-Type")
-
-    assert response.status_code == 200
-    assert content_type is not None
-    assert content_type.startswith("application/json")
-
-    data = response.json()
-
-    for session in data.values():
-        started = dateparser.isoparse(session["started"])
-        stopped = dateparser.isoparse(session["stopped"])
-        assert stopped >= started
-        assert session["cost"] >= 0
-        assert session['user'] == "User"
-
-    try:
-        validate(instance=data, schema=parking_lots_session_schema)
-    except ValidationError as err:
-        pytest.fail(f"Json response validation failed: {err.message}")
+    assert response.status_code == 403
+    assert response.text == "Access denied"
