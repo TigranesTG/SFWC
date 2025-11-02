@@ -37,8 +37,13 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(b"User created")
 
         elif self.path == "/login":
-            data = json.loads(self.rfile.read(
+            raw = json.loads(self.rfile.read(
                 int(self.headers.get("Content-Length", -1))))
+
+            print("RAW BODY:", raw)
+
+            data = raw
+
             username = data.get("username")
             password = data.get("password")
             if not username or not password:
@@ -743,18 +748,21 @@ class RequestHandler(BaseHTTPRequestHandler):
                         self.wfile.write(
                             b"Unauthorized: Invalid or missing session token")
                         return
-                    sessions = load_json(f'data/pdata/p{lid}-sessions.json')
+                    sessions = load_json(
+                        f'data/pdata/p{lid}-sessions.json')
                     rsessions = []
 
                     print("TEST RSESSION")
                     # print(sessions)
 
                     parts = self.path.strip("/").split("/")
+                    sid = None
 
                     if len(parts) >= 3 and parts[2] == "sessions":
                         if len(parts) == 4:
                             sid = parts[3]
-                            print("PATH CHECK 1")  # Check the path
+                            # Check the path
+                            print(f"PATH CHECK 1, SID = {sid}")
                             if sid not in sessions:
                                 self.send_response(404)
                                 self.send_header(
@@ -792,7 +800,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                                 "Content-type", "application/json")
                             self.end_headers()
                             self.wfile.write(json.dumps(
-                                rsessions).encode('utf-8'))
+                                rsessions[sid] if sid else rsessions).encode('utf-8'))
                             return
                 else:
                     self.send_response(200)
