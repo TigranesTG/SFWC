@@ -717,8 +717,12 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(b"Invalid session token")
 
         elif self.path.startswith("/parking-lots/"):
-            parts = self.path.strip("/").split("/")
-            lid = parts[1]
+
+            parts = [p for p in self.path.strip("/").split("/") if p]
+            lid = parts[1] if len(parts) >= 2 else None
+            sid = parts[3] if len(
+                parts) >= 4 and parts[2] == "sessions" else None
+
             parking_lots = load_parking_lot_data()
             token = self.headers.get("Authorization")
             session_user = get_session(token) if token else None
@@ -727,8 +731,25 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self.send_response(401)
                 self.send_header("Content-type", "application/json")
                 self.end_headers()
-                self.wfile.write(b"Unauthorized: No user found")
+                self.wfile.write(
+                    b"Unauthorized: Invalid or missing session token")
                 return
+
+            # /parking-lots
+            if lid is None:
+                if session_user.get("role") == "ADMIN":
+                    self.send_response(200)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps(
+                        parking_lots).encode("utf-8"))
+                    return
+                else:
+                    self.send_response(403)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b"Access denied")
+                    return
 
             if lid not in parking_lots:
                 self.send_response(404)
@@ -737,58 +758,90 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self.wfile.write(b"Parking lot not found")
                 return
 
-            if len(parts) >= 3 and parts[2] == "sessions":
-                sessions = load_json(f"data/pdata/p{lid}-sessions.json")
-                sid = parts[3] if len(parts) == 4 else None
+            # /parking-lots/{lid}
+            elif sid is None and len(parts) == 2:
+                has_access = False
 
-                if sid:
-                    if sid not in sessions:
+                if session_user.get("role") == "ADMIN":
+                    has_access = True
+                else:
+                    try:
+                        sessions = load_json(
+                            f"data/pdata/p{lid}-sessions.json")
+                        for s in sessions.values():
+                            if s.get("user") == session_user.get("user"):
+                                has_access = True
+                                break
+                    except FileNotFoundError:
                         self.send_response(404)
                         self.send_header("Content-type", "application/json")
                         self.end_headers()
-                        self.wfile.write(b"Session not found")
+                        self.wfile.write(b"Parking lot not found")
                         return
 
-                    session = sessions[sid]
-
-                    if session_user.get("role") != "ADMIN" and session_user.get("user") != session.get("user"):
-                        self.send_response(403)
-                        self.send_header("Content-type", "application/json")
-                        self.end_headers()
-                        self.wfile.write(b"Access denied")
-                        return
-
+                if has_access:
                     self.send_response(200)
                     self.send_header("Content-type", "application/json")
                     self.end_headers()
-                    self.wfile.write(json.dumps(session).encode("utf-8"))
+                    self.wfile.write(json.dumps(
+                        parking_lots[lid]).encode("utf-8"))
+                    return
+                else:
+                    self.send_response(403)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b"Access denied")
                     return
 
-                else:
-                    if session_user.get("role") != "ADMIN":
+            # /parking-lots/{lid}/sessions
+            elif parts[2] == "sessions" and sid is None:
+                sessions = load_json(f"data/pdata/p{lid}-sessions.json")
 
-                        user_sessions = [s for s in sessions.values() if s.get(
-                            "user") == session_user.get("user")]
-                        self.send_response(200)
-                        self.send_header("Content-type", "application/json")
-                        self.end_headers()
-                        self.wfile.write(json.dumps(
-                            user_sessions).encode("utf-8"))
-                        return
-                    else:
+                if session_user.get("role") != "ADMIN":
+                    self.send_response(403)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b"Access denied")
+                    return
 
-                        self.send_response(200)
-                        self.send_header("Content-type", "application/json")
-                        self.end_headers()
-                        self.wfile.write(json.dumps(
-                            list(sessions.values())).encode("utf-8"))
-                        return
+                self.send_response(200)
+                self.send_header("Content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(sessions).encode("utf-8"))
+                return
 
-            self.send_response(200)
-            self.send_header("Content-type", "application/json")
-            self.end_headers()
-            self.wfile.write(json.dumps(parking_lots[lid]).encode("utf-8"))
-            return
+            # /parking-lots/{lid}/sessions/{sid}
+            elif sid is not None:
+                sessions = load_json(f"data/pdata/p{lid}-sessions.json")
+
+                if sid not in sessions:
+                    self.send_response(404)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b"Session not found")
+                    return
+
+                session = sessions[sid]
+
+                if session_user.get("role") != "ADMIN" and session_user.get("user") != session.get("user"):
+                    self.send_response(403)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b"Access denied")
+                    return
+
+                self.send_response(200)
+                self.send_header("Content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(session).encode("utf-8"))
+                return
+
+            else:
+                self.send_response(404)
+                self.send_header("Content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(b"Parking lot not found")
+                return
 
         elif self.path.startswith("/reservations/"):
             reservations = load_reservation_data()
